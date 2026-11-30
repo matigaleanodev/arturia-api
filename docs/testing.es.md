@@ -34,4 +34,4 @@ Instalá las dependencias de ambos checkouts con `npm ci` y Chromium en el check
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta `npm ci`, `npm run verify` y `npm run synth` en pull requests y pushes a `dev` y `main`. [`.github/workflows/branch-policy.yml`](../.github/workflows/branch-policy.yml) verifica los nombres de rama en los pull requests.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`verify`) ejecuta revisión de dependencias nuevas, las pruebas de los scripts de CI/CD, `npm ci`, `npm run verify` y `npm run synth` en pull requests hacia `dev` y `main`, y en pushes a `dev`. [`.github/workflows/branch-policy.yml`](../.github/workflows/branch-policy.yml) valida el flujo de ramas en los pull requests. Al integrar en `main`, [`release.yml`](../.github/workflows/release.yml) publica la versión y [`sync-dev.yml`](../.github/workflows/sync-dev.yml) sincroniza `dev`.

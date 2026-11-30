@@ -34,4 +34,4 @@ Install both checkouts with `npm ci` and install Chromium in the web checkout wi
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `npm ci`, `npm run verify` and `npm run synth` on pull requests and pushes to `dev` and `main`. [`.github/workflows/branch-policy.yml`](../.github/workflows/branch-policy.yml) checks branch names on pull requests.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`verify`) runs the new dependency review, the CI/CD script tests, `npm ci`, `npm run verify` and `npm run synth` on pull requests to `dev` and `main`, and on pushes to `dev`. [`.github/workflows/branch-policy.yml`](../.github/workflows/branch-policy.yml) validates the branch flow on pull requests. After merging into `main`, [`release.yml`](../.github/workflows/release.yml) publishes the version and [`sync-dev.yml`](../.github/workflows/sync-dev.yml) syncs `dev`.
