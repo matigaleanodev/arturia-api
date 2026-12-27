@@ -7,15 +7,13 @@ import { join } from 'node:path'
 import { App } from 'aws-cdk-lib'
 import { Template } from 'aws-cdk-lib/assertions'
 import { afterAll, describe, expect, test } from 'vitest'
-import { TIMING } from '../src/config/timing.ts'
-import { createWorkerHandler } from '../src/chat/generate.lambda.ts'
 import { BUDGET, TABLE_LIMITS, checkTableLimits } from './cost-controls.ts'
 import {
   BUDGET_NAME, NAMES, OPERATOR_POLICY_NAME, STACKS, SYNTHETIC_ACCOUNT, boundaryPolicy, operatorManagedPolicy, rolePolicies, type Statement,
   type Target,
 } from './delivery.ts'
 import { FoundationStack } from './foundation-stack.ts'
-import { ALARM_PERIOD_SECONDS, LOG_RETENTION_DAYS, THRESHOLDS, checkThresholds } from './observability.ts'
+import { LOG_RETENTION_DAYS } from './observability.ts'
 import { PILOT_PROVIDER_MODES, WEB_FIXTURE_DIR, createPilotStack, resolvePilotTarget, type PilotTarget } from './pilot.ts'
 
 const tmp: string[] = []
@@ -116,91 +114,13 @@ test('no_real_email_or_account_in_cdk_json_or_test_template', () => {
   expect(synthFoundation().json.Parameters?.BudgetAlertEmail).toMatchObject({ Type: 'String' })
 }, 20_000)
 
-describe('alarms_cover_dlqs_errors_throttles_iterator_age_5xx', () => {
-  const day = 86_400
-  const expected = [
-    { name: 'turns-dlq-visible', namespace: 'AWS/SQS', metric: 'ApproximateNumberOfMessagesVisible', dims: { QueueName: NAMES.turnDeadLetters }, statistic: 'Maximum', period: 300, threshold: 1, missing: 'ignore' },
-    { name: 'turns-dlq-age', namespace: 'AWS/SQS', metric: 'ApproximateAgeOfOldestMessage', dims: { QueueName: NAMES.turnDeadLetters }, statistic: 'Maximum', period: 300, threshold: 7 * day, missing: 'ignore' },
-    { name: 'relay-dlq-visible', namespace: 'AWS/SQS', metric: 'ApproximateNumberOfMessagesVisible', dims: { QueueName: NAMES.relayDeadLetters }, statistic: 'Maximum', period: 300, threshold: 1, missing: 'ignore' },
-    { name: 'relay-iterator-age', namespace: 'AWS/Lambda', metric: 'IteratorAge', dims: { FunctionName: NAMES.relayFunction }, statistic: 'Maximum', period: 300, threshold: 300_000, missing: 'notBreaching' },
-    { name: 'turns-queue-age', namespace: 'AWS/SQS', metric: 'ApproximateAgeOfOldestMessage', dims: { QueueName: NAMES.turnQueue }, statistic: 'Maximum', period: 300, threshold: 600, missing: 'notBreaching' },
-    ...[NAMES.httpFunction, NAMES.streamFunction, NAMES.workerFunction, NAMES.relayFunction].map(fn => (
-      { name: `errors-${fn.replace(`${STACKS.pilot}-`, '')}`, namespace: 'AWS/Lambda', metric: 'Errors', dims: { FunctionName: fn }, statistic: 'Sum', period: 300, threshold: 1, missing: 'notBreaching' })),
-    ...[NAMES.httpFunction, NAMES.streamFunction].map(fn => (
-      { name: `throttles-${fn.replace(`${STACKS.pilot}-`, '')}`, namespace: 'AWS/Lambda', metric: 'Throttles', dims: { FunctionName: fn }, statistic: 'Sum', period: 300, threshold: 1, missing: 'notBreaching' })),
-    { name: 'api-5xx', namespace: 'AWS/ApiGateway', metric: '5XXError', dims: { ApiName: NAMES.restApi, Stage: 'prod' }, statistic: 'Sum', period: 300, threshold: 1, missing: 'notBreaching' },
-    // Per hour, not per five minutes: the request volume threshold is defined over a one-hour period.
-    { name: 'api-requests', namespace: 'AWS/ApiGateway', metric: 'Count', dims: { ApiName: NAMES.restApi, Stage: 'prod' }, statistic: 'Sum', period: 3_600, threshold: THRESHOLDS.apiRequestsPerHour, missing: 'notBreaching' },
-  ]
-
-  test('exactly the thirteen alarms, each with its metric, dimensions, statistic, period, threshold and action', () => {
-    const { json } = synth()
-    const alarms = ofType(json, 'AWS::CloudWatch::Alarm').map(([, alarm]) => alarm.Properties!)
-    expect(alarms).toHaveLength(13)
-    // The API dimensions are literal: the deployed name and stage must be the ones the alarms watch.
-    const [[, restApi]] = ofType(json, 'AWS::ApiGateway::RestApi') as [[string, Resource]]
-    expect(restApi.Properties!.Name).toBe(NAMES.restApi)
-    const [[, stage]] = ofType(json, 'AWS::ApiGateway::Stage') as [[string, Resource]]
-    expect(stage.Properties!.StageName).toBe('prod')
-    const queueNames = ofType(json, 'AWS::SQS::Queue').map(([, q]) => q.Properties!.QueueName).sort()
-    expect(queueNames).toEqual([NAMES.relayDeadLetters, NAMES.turnDeadLetters, NAMES.turnQueue].sort())
-    const [[topicId, topic]] = ofType(json, 'AWS::SNS::Topic') as [[string, Resource]]
-    expect(topic.Properties).toMatchObject({ TopicName: NAMES.alertsTopic })
-    // CloudWatch cannot publish to a topic encrypted with the AWS managed SNS key.
-    expect(topic.Properties!.KmsMasterKeyId).toBeUndefined()
-    const resolveDim = (value: unknown) => {
-      const ref = refId(value)
-      if (!ref) return value
-      const resource = json.Resources[ref]!
-      return resource.Properties!.QueueName ?? resource.Properties!.FunctionName ?? resource.Properties!.Name ?? resource.Properties!.StageName
-    }
-    for (const want of expected) {
-      const alarm = alarms.find(candidate => candidate.AlarmName === `arturia-pilot-${want.name}`)
-      expect(alarm, want.name).toBeDefined()
-      expect(alarm, want.name).toMatchObject({
-        Namespace: want.namespace, MetricName: want.metric, Statistic: want.statistic, Period: want.period,
-        Threshold: want.threshold, EvaluationPeriods: 1, DatapointsToAlarm: 1,
-        ComparisonOperator: 'GreaterThanOrEqualToThreshold', TreatMissingData: want.missing,
-        AlarmActions: [{ Ref: topicId }],
-      })
-      // A unit that differs from the published one makes the alarm see no data: leave it unset.
-      expect(alarm!.Unit, want.name).toBeUndefined()
-      expect(alarm!.OKActions, want.name).toBeUndefined()
-      const dims = Object.fromEntries(alarm!.Dimensions.map((d: { Name: string; Value: unknown }) => [d.Name, resolveDim(d.Value)]))
-      expect(dims, want.name).toEqual(want.dims)
-    }
-  }, 20_000)
-
-  test('thresholds keep their units and stay inside the windows they protect', () => {
-    expect(ALARM_PERIOD_SECONDS).toBe(300)
-    // Tolerates one redelivery after a visibility timeout, alarms before the message reaches the DLQ.
-    expect(THRESHOLDS.turnQueueAgeSeconds).toBeGreaterThan(TIMING.turnVisibilitySeconds)
-    expect(THRESHOLDS.turnQueueAgeSeconds).toBeLessThan(TIMING.turnMaxReceives * TIMING.turnVisibilitySeconds)
-    expect(THRESHOLDS.turnDeadLetterAgeSeconds).toBeLessThan(TIMING.turnRetentionDays * 86_400)
-    // IteratorAge is in milliseconds; the stream keeps records for 24 hours and the relay drops them at 22 hours.
-    expect(THRESHOLDS.relayIteratorAgeMs).toBeLessThan(22 * 3_600_000)
-    expect(() => checkThresholds({ ...THRESHOLDS, turnQueueAgeSeconds: TIMING.turnVisibilitySeconds })).toThrow(/redelivery/)
-    expect(() => checkThresholds({ ...THRESHOLDS, turnQueueAgeSeconds: 1_800 })).toThrow(/dead-letter/)
-    expect(() => checkThresholds({ ...THRESHOLDS, turnDeadLetterAgeSeconds: 14 * 86_400 })).toThrow(/retention/)
-    expect(() => checkThresholds({ ...THRESHOLDS, relayIteratorAgeMs: 300 })).toThrow(/milliseconds/)
-  })
-
-  test('a partial worker failure does not raise Lambda Errors, so queue age and the DLQ alarm cover it', async () => {
-    const log = () => {}
-    const handler = createWorkerHandler({ log, run: async () => { throw new Error('provider down') }, newAttemptId: () => crypto.randomUUID() })
-    const message = { messageId: crypto.randomUUID(), body: JSON.stringify({ userId: 'u', scopeId: 's', turnId: 't' }) }
-    // The invocation resolves: Lambda records no error, the message returns to the queue as a batch item failure.
-    await expect(handler({ Records: [message] })).resolves.toEqual({ batchItemFailures: [{ itemIdentifier: message.messageId }] })
-    const retry = createWorkerHandler({ log, run: async () => 'retry' as const })
-    await expect(retry({ Records: [message] })).resolves.toEqual({ batchItemFailures: [{ itemIdentifier: message.messageId }] })
-    const { json } = synth()
-    const alarms = ofType(json, 'AWS::CloudWatch::Alarm').map(([, alarm]) => alarm.Properties!)
-    const nonError = alarms.filter(alarm => alarm.MetricName !== 'Errors' &&
-      JSON.stringify(alarm.Dimensions).includes(NAMES.turnQueue.replace('.fifo', '')))
-    expect(nonError.map(alarm => alarm.AlarmName).sort()).toEqual(
-      ['arturia-pilot-turns-dlq-age', 'arturia-pilot-turns-dlq-visible', 'arturia-pilot-turns-queue-age'])
-  }, 20_000)
-})
+test('no_cloudwatch_alarms_and_the_alerts_topic_stays', () => {
+  const { json } = synth()
+  expect(ofType(json, 'AWS::CloudWatch::Alarm')).toEqual([])
+  const [[, topic]] = ofType(json, 'AWS::SNS::Topic') as [[string, Resource]]
+  expect(topic.Properties).toMatchObject({ TopicName: NAMES.alertsTopic })
+  expect(ofType(json, 'AWS::SNS::Subscription')).toHaveLength(1)
+}, 20_000)
 
 describe('budget_alerts_at_5_and_8', () => {
   test('the foundation owns a tag-filtered monthly budget with direct email alerts and no actions', () => {

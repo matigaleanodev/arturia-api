@@ -2,18 +2,11 @@
 
 [Español](operations.es.md)
 
-## Alarms
+## Alerts
 
-The `arturia-pilot-alerts` topic sends alarms to the address in `AlertEmail`. Confirm the subscription from the email message. The topic is not encrypted with the AWS managed key, which CloudWatch cannot publish to.
+The pilot declares no CloudWatch alarms. The `arturia-pilot-alerts` topic and the email subscription from the `AlertEmail` parameter remain, with no publishers.
 
-Every alarm fires on a single datapoint. Thresholds live in [`infra/observability.ts`](../infra/observability.ts):
-
-- Visible messages in each dead-letter queue, and turn dead-letter queue age (7 days).
-- Relay `IteratorAge` (5 min) and turn queue age (10 min).
-- `Errors` of the HTTP, SSE, worker and relay functions; `Throttles` of HTTP and SSE.
-- Stage `5XXError`, and 2,000 or more requests per hour.
-
-A worker failure returned as `batchItemFailures` does not raise `Errors`: queue age and the dead-letter queue catch it. SQS stops publishing metrics for a queue without activity for six hours, so the dead-letter queue alarms keep their state when data is missing.
+A worker failure returned as `batchItemFailures` does not raise `Errors`: check queue age, the dead-letter queue and the logs.
 
 ## Worker kill switch
 

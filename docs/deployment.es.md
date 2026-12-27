@@ -33,7 +33,7 @@ Las claves de contexto del piloto se validan en [`infra/pilot.ts`](../infra/pilo
    ```
 
 2. Activá `Project` como cost allocation tag y asociá la política administrada `arturia-pilot-operator` al permission set del principal que despliega. Para `catalog`, el administrador también crea la [credencial del proveedor](security.es.md#credenciales-de-proveedores).
-3. Ejecutá `npm run build` en el checkout web. Desde el checkout de la API, definí `ACCOUNT` y `REGION` con el destino, `PARTITION` con su partición ARN (`aws` para las regiones estándar), `ALERT_EMAIL` con el correo de las alarmas del piloto y `COGNITO_DOMAIN_PREFIX` con un prefijo de dominio disponible en Cognito. Usá las credenciales del operador para sintetizar y desplegar el piloto.
+3. Ejecutá `npm run build` en el checkout web. Desde el checkout de la API, definí `ACCOUNT` y `REGION` con el destino, `PARTITION` con su partición ARN (`aws` para las regiones estándar), `ALERT_EMAIL` con el correo suscripto al tema de avisos del piloto y `COGNITO_DOMAIN_PREFIX` con un prefijo de dominio disponible en Cognito. Usá las credenciales del operador para sintetizar y desplegar el piloto.
 
    ```bash
    ARTURIA_WEB_DIR=../arturia npm run synth:pilot -- \
@@ -44,7 +44,7 @@ Las claves de contexto del piloto se validan en [`infra/pilot.ts`](../infra/pilo
      --parameters "CognitoDomainPrefix=$COGNITO_DOMAIN_PREFIX"
    ```
 
-4. Confirmá el correo de suscripción a las alarmas. Creá un usuario en el user pool de Cognito y [aprovisioná su cuenta en Arturia](operations.es.md#usuario-nuevo). En modo `fixture`, ejecutá la [prueba de humo SSE](operations.es.md#scripts-operativos) contra la URL del stage.
+4. Confirmá el correo de suscripción al tema de avisos. Creá un usuario en el user pool de Cognito y [aprovisioná su cuenta en Arturia](operations.es.md#usuario-nuevo). En modo `fixture`, ejecutá la [prueba de humo SSE](operations.es.md#scripts-operativos) contra la URL del stage.
 
 Omitir `arturia:providerMode` despliega el modo no facturable `fixture`; `catalog` es una elección explícita.
 

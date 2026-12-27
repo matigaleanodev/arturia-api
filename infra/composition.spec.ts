@@ -103,7 +103,7 @@ const PILOT_INVENTORY: Record<string, number> = {
   'AWS::S3::Bucket': 1, 'AWS::S3::BucketPolicy': 1,
   'AWS::CloudFront::ResponseHeadersPolicy': 2, 'AWS::CloudFront::CachePolicy': 1, 'AWS::CloudFront::Function': 1,
   'AWS::CloudFront::OriginAccessControl': 1, 'AWS::CloudFront::Distribution': 1, 'Custom::CDKBucketDeployment': 3,
-  'AWS::Logs::LogGroup': 5, 'AWS::SNS::Topic': 1, 'AWS::SNS::Subscription': 1, 'AWS::CloudWatch::Alarm': 13,
+  'AWS::Logs::LogGroup': 5, 'AWS::SNS::Topic': 1, 'AWS::SNS::Subscription': 1,
 }
 const inventory = (resources: Resources) => {
   const counts: Record<string, number> = {}

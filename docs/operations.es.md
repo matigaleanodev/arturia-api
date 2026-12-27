@@ -2,18 +2,11 @@
 
 [English](operations.md)
 
-## Alarmas
+## Avisos
 
-El tema `arturia-pilot-alerts` envía las alarmas al correo del parámetro `AlertEmail`, que hay que confirmar desde el mensaje de suscripción. El tema no usa el cifrado administrado por AWS, que impediría publicar a CloudWatch.
+El piloto no declara alarmas de CloudWatch. El tema `arturia-pilot-alerts` y la suscripción del correo del parámetro `AlertEmail` se mantienen, sin publicadores.
 
-Cada alarma se dispara con un solo punto de datos. Los umbrales están en [`infra/observability.ts`](../infra/observability.ts):
-
-- Mensajes visibles en cada cola de mensajes fallidos, y antigüedad de la cola de mensajes fallidos de turnos (7 días).
-- `IteratorAge` del relay (5 min) y antigüedad de la cola de turnos (10 min).
-- `Errors` de las funciones HTTP, SSE, worker y relay; `Throttles` de HTTP y SSE.
-- `5XXError` del stage, y 2.000 o más solicitudes por hora.
-
-Un fallo del worker devuelto como `batchItemFailures` no incrementa `Errors`: lo detectan la antigüedad de la cola y la cola de mensajes fallidos. SQS deja de publicar métricas de una cola sin actividad durante seis horas, por eso las alarmas de las colas de mensajes fallidos conservan su estado cuando faltan datos.
+Un fallo del worker devuelto como `batchItemFailures` no incrementa `Errors`: revisá la antigüedad de la cola, la cola de mensajes fallidos y los logs.
 
 ## Interruptor del worker
 

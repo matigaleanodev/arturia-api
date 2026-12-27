@@ -44,7 +44,6 @@ Each attempt reserves the cost bound of the exact limits it sends:
 - Reserved concurrency for SSE is off unless configured, and then must cover every stream the throttle admits.
 - The worker's event source has a maximum concurrency of 2.
 - The on-demand table caps read and write request units per second (`TABLE_LIMITS` in [`infra/cost-controls.ts`](../infra/cost-controls.ts), with the expected peak calculation).
-- An alarm fires at 2,000 or more API requests per hour ([Operations](operations.md#alarms)).
 
 ## AWS budget
 
