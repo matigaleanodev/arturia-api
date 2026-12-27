@@ -10,7 +10,7 @@ import {
   ARTIFACT_BUCKET, ARTIFACT_PREFIX, BUNDLES, NAMES, STACKS, SYNTHETIC_ACCOUNT, roleArn, type BundleName, type RoleName, type Target,
 } from './delivery.ts'
 import { addIdentity } from './identity.ts'
-import { addAccessLogs, addAlarms, addAlertsTopic, addFunctionLogs } from './observability.ts'
+import { addAccessLogs, addAlertsTopic, addFunctionLogs } from './observability.ts'
 import { addOutbox } from './outbox.ts'
 import { addWebHosting, checkWebDist } from './web-hosting.ts'
 import { addWorker } from './worker.ts'
@@ -186,14 +186,14 @@ export function createPilotStack(app: App, target: PilotTarget) {
   hosting = addWebHosting(stack, {
     distDir: target.webDistDir, api, cognitoDomain: domain, clientId: client.userPoolClientId, publisherRole: role('publisher'),
   })
-  // Observability (13.8): one explicit log group per function, the publisher included, and the D4 alarms.
+  // Observability (13.8): one explicit log group per function, the publisher included, and the alerts topic.
   const own = (fn: lambda.Function) => fn.node.defaultChild as lambda.CfnFunction
   addFunctionLogs(stack, {
     [NAMES.httpFunction]: own(http), [NAMES.streamFunction]: own(stream), [NAMES.workerFunction]: own(worker),
     [NAMES.relayFunction]: own(relay), [NAMES.publisherFunction]: own(hosting.publisher),
   })
   if (target.apiAccessLogs === true) addAccessLogs(stack, api)
-  addAlarms(stack, addAlertsTopic(stack))
+  addAlertsTopic(stack)
   if (target.synthetic) new CfnOutput(stack, 'SyntheticSynth', { value: 'true', description: 'Test synthesis: not deployable' })
   return stack
 }

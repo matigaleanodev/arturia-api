@@ -44,7 +44,6 @@ Cada intento reserva la cota de costo de los límites exactos que envía:
 - La concurrencia reservada de SSE está desactivada salvo que se configure, y en ese caso debe cubrir todos los streams que admite el throttling.
 - La fuente de eventos del worker tiene concurrencia máxima 2.
 - La tabla on-demand limita las unidades de lectura y escritura por segundo (`TABLE_LIMITS` en [`infra/cost-controls.ts`](../infra/cost-controls.ts), con el cálculo del pico esperado).
-- Una alarma se dispara con 2.000 o más solicitudes a la API por hora ([Operación](operations.es.md#alarmas)).
 
 ## Presupuesto de AWS
 

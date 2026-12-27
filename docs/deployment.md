@@ -33,7 +33,7 @@ Pilot context keys are validated in [`infra/pilot.ts`](../infra/pilot.ts).
    ```
 
 2. Activate `Project` as a cost allocation tag and attach the `arturia-pilot-operator` managed policy to the deploying principal's permission set. For `catalog`, the administrator also creates the [provider credential](security.md#provider-credentials).
-3. Run `npm run build` in the web checkout. From the API checkout, set `ACCOUNT` and `REGION` to the deployment target, `PARTITION` to its ARN partition (`aws` for standard regions), `ALERT_EMAIL` to the pilot alarm recipient and `COGNITO_DOMAIN_PREFIX` to an available Cognito domain prefix. With the operator's credentials, synthesize and deploy the pilot.
+3. Run `npm run build` in the web checkout. From the API checkout, set `ACCOUNT` and `REGION` to the deployment target, `PARTITION` to its ARN partition (`aws` for standard regions), `ALERT_EMAIL` to the address subscribed to the pilot alerts topic and `COGNITO_DOMAIN_PREFIX` to an available Cognito domain prefix. With the operator's credentials, synthesize and deploy the pilot.
 
    ```bash
    ARTURIA_WEB_DIR=../arturia npm run synth:pilot -- \
@@ -44,7 +44,7 @@ Pilot context keys are validated in [`infra/pilot.ts`](../infra/pilot.ts).
      --parameters "CognitoDomainPrefix=$COGNITO_DOMAIN_PREFIX"
    ```
 
-4. Confirm the alarm subscription email. Create a user in the Cognito user pool and [provision their Arturia account](operations.md#new-user). In `fixture` mode, run the [SSE smoke test](operations.md#operator-scripts) against the stage URL.
+4. Confirm the alerts topic subscription email. Create a user in the Cognito user pool and [provision their Arturia account](operations.md#new-user). In `fixture` mode, run the [SSE smoke test](operations.md#operator-scripts) against the stage URL.
 
 Omitting `arturia:providerMode` deploys the non-billable `fixture` mode; `catalog` is an explicit choice.
 
